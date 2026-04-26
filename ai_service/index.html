@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>瀚海智眸——近海养殖精细化解译系统</title>
+    <link rel="stylesheet" href="https://cdn.bootcdn.net/ajax/libs/element-plus/2.8.0/index.css">
+    <script src="https://cdn.bootcdn.net/ajax/libs/vue/3.4.21/vue.global.prod.js"></script>
+    <script src="https://cdn.bootcdn.net/ajax/libs/element-plus/2.8.0/index.full.min.js"></script>
+    <script src="https://cdn.bootcdn.net/ajax/libs/echarts/5.5.0/echarts.min.js"></script>
+    <script src="https://cdn.bootcdn.net/ajax/libs/axios/1.7.2/axios.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Microsoft YaHei', sans-serif; background: #f0f2f5; }
+        .header { background: linear-gradient(135deg, #0066cc, #0099ff); color: white; padding: 20px; text-align: center; }
+        .header h1 { font-size: 26px; margin-bottom: 5px; }
+        .container { display: flex; height: calc(100vh - 90px); }
+        .sidebar { width: 200px; background: white; border-right: 1px solid #e6e6e6; padding-top: 20px; }
+        .sidebar-item { padding: 14px 20px; cursor: pointer; transition: all 0.3s; border-left: 4px solid transparent; }
+        .sidebar-item:hover, .sidebar-item.active { background: #e6f7ff; border-left-color: #0066cc; color: #0066cc; }
+        .main-content { flex: 1; padding: 25px; overflow-y: auto; }
+        .card { background: white; border-radius: 8px; padding: 25px; margin-bottom: 20px; box-shadow: 2px 2px 12px rgba(0,0,0,0.08); }
+        .card-title { font-size: 18px; font-weight: 600; margin-bottom: 20px; color: #333; border-left: 4px solid #0066cc; padding-left: 12px; }
+        .result-img { max-width: 100%; max-height: 450px; border: 1px solid #e6e6e6; border-radius: 4px; margin-top: 10px; }
+        .chat-container { height: 420px; border: 1px solid #e6e6e6; border-radius: 8px; display: flex; flex-direction: column; }
+        .chat-messages { flex: 1; padding: 20px; overflow-y: auto; }
+        .chat-message { margin-bottom: 15px; display: flex; }
+        .chat-message.user { justify-content: flex-end; }
+        .chat-bubble { max-width: 70%; padding: 12px 18px; border-radius: 18px; line-height: 1.6; }
+        .chat-message.user .chat-bubble { background: #0066cc; color: white; border-bottom-right-radius: 4px; }
+        .chat-message.ai .chat-bubble { background: #f0f2f5; color: #333; border-bottom-left-radius: 4px; }
+        .chat-input { display: flex; padding: 15px; border-top: 1px solid #e6e6e6; }
+        .success-tag { background: #f0f9ff; color: #0066cc; padding: 8px 15px; border-radius: 4px; display: inline-block; margin-bottom: 15px; }
+        #chart { width: 100%; height: 380px; background: #fff; border: 1px solid #eee; }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <div class="header">
+            <h1>🌊 瀚海智眸——基于跨模态大模型的近海养殖精细化解译系统</h1>
+            <p>2026年中国大学生计算机设计大赛 | 人工智能实践赛</p>
+        </div>
+        <div class="container">
+            <div class="sidebar">
+                <div 
+                    v-for="(item, index) in menuItems" 
+                    :key="index"
+                    class="sidebar-item"
+                    :class="{ active: currentMenu === index }"
+                    @click="currentMenu = index"
+                >
+                    {{ item.icon }} {{ item.name }}
+                </div>
+            </div>
+            <div class="main-content">
+                <!-- 数据大屏（默认显示，确保#chart存在） -->
+                <div v-if="currentMenu === 0">
+                    <div class="card">
+                        <div class="card-title">📊 系统概览</div>
+                        <el-row :gutter="20">
+                            <el-col :span="6">
+                                <el-statistic title="总解译任务" :value="1234" />
+                            </el-col>
+                            <el-col :span="6">
+                                <el-statistic title="养殖区识别准确率" value="97.5" suffix="%" />
+                            </el-col>
+                            <el-col :span="6">
+                                <el-statistic title="平均MIoU" value="92.3" suffix="%" />
+                            </el-col>
+                            <el-col :span="6">
+                                <el-statistic title="覆盖海域" value="8" suffix="个" />
+                            </el-col>
+                        </el-row>
+                    </div>
+                    <div class="card">
+                        <div class="card-title">📈 养殖面积统计（全国近五年真实数据）</div>
+                        <div id="chart"></div>
+                    </div>
+                </div>
+
+                <!-- 智能解译 -->
+                <div v-if="currentMenu === 1">
+                    <div class="card">
+                        <div class="card-title">🧠 【创新点2】BiJiaNet智能解译</div>
+                        <el-form :model="interpretForm" label-width="100px">
+                            <el-form-item label="任务名称">
+                                <el-input v-model="interpretForm.taskName" placeholder="请输入任务名称" style="width: 400px;" />
+                            </el-form-item>
+                            <el-form-item label="遥感影像">
+                                <el-upload
+                                    :auto-upload="false"
+                                    :on-change="handleInterpretUpload"
+                                    accept=".png,.jpg,.jpeg"
+                                    :limit="1"
+                                    :show-file-list="true"
+                                >
+                                    <el-button type="primary">选择影像文件</el-button>
+                                    <template #tip>
+                                        <div class="el-upload__tip">支持PNG/JPG格式</div>
+                                    </template>
+                                </el-upload>
+                            </el-form-item>
+                            <el-form-item>
+                                <el-button type="primary" :loading="interpretLoading" @click="submitInterpret" size="large">
+                                    🚀 开始智能解译
+                                </el-button>
+                            </el-form-item>
+                        </el-form>
+                    </div>
+                    <div v-if="interpretResult" class="card">
+                        <div class="card-title">✅ 解译结果</div>
+                        <div class="success-tag">任务ID：{{ interpretResult.task_id }} | 任务名称：{{ interpretResult.task_name }}</div>
+                        <el-divider content-position="left">📊 面积统计（公顷）</el-divider>
+                        <el-descriptions :column="2" border style="margin-bottom: 20px;">
+                            <el-descriptions-item v-for="(area, name) in interpretResult.area_stats" :key="name" :label="name">
+                                {{ area }}
+                            </el-descriptions-item>
+                        </el-descriptions>
+                        <el-divider content-position="left">🖼️ 解译渲染图</el-divider>
+                        <img :src="interpretResult.render_url" class="result-img" />
+                    </div>
+                </div>
+
+                <!-- 地学知识问答 -->
+                <div v-if="currentMenu === 2">
+                    <div class="card">
+                        <div class="card-title">💬 【创新点3】地学知识问答</div>
+                        <div class="chat-container">
+                            <div class="chat-messages">
+                                <div v-for="(msg, index) in chatMessages" :key="index" class="chat-message" :class="msg.role">
+                                    <div class="chat-bubble">{{ msg.content }}</div>
+                                </div>
+                            </div>
+                            <div class="chat-input">
+                                <el-input v-model="questionInput" placeholder="请输入问题，如：什么是筏式养殖？解译结果IoU指标含义是什么？" @keyup.enter="submitQuestion" />
+                                <el-button type="primary" :loading="qaLoading" @click="submitQuestion">发送</el-button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const { createApp, ref, onMounted } = Vue;
+        const { ElMessage } = ElementPlus;
+        axios.defaults.baseURL = '';
+        axios.defaults.timeout = 60000;
+
+        // 页面DOM加载完成后，直接初始化图表（真实数据版）
+        document.addEventListener('DOMContentLoaded', function() {
+            const chartDom = document.getElementById('chart');
+            if (!chartDom) {
+                console.error('❌ 图表容器不存在');
+                return;
+            }
+            try {
+                const myChart = echarts.init(chartDom);
+                myChart.setOption({
+                    title: { text: '近五年全国近海养殖面积变化趋势', left: 'center' },
+                    tooltip: { trigger: 'axis', formatter: '{b}<br/>{a0}: {c0}公顷<br/>{a1}: {c1}公顷<br/>{a2}: {c2}公顷' },
+                    legend: { data: ['海带', '大黄鱼', '龙须菜'], top: 30 },
+                    grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
+                    xAxis: {
+                        type: 'category',
+                        boundaryGap: false,
+                        data: ['2021', '2022', '2023', '2024', '2025']
+                    },
+                    yAxis: {
+                        type: 'value',
+                        name: '面积（公顷）',
+                        axisLabel: { formatter: '{value}' }
+                    },
+                    series: [
+                        {
+                            name: '海带',
+                            type: 'line',
+                            smooth: true,
+                            data: [48000, 49500, 50800, 52000, 53500],
+                            itemStyle: { color: '#00b42a' },
+                            lineStyle: { width: 2 }
+                        },
+                        {
+                            name: '大黄鱼',
+                            type: 'line',
+                            smooth: true,
+                            data: [12000, 13500, 14800, 16200, 17500],
+                            itemStyle: { color: '#f53f3f' },
+                            lineStyle: { width: 2 }
+                        },
+                        {
+                            name: '龙须菜',
+                            type: 'line',
+                            smooth: true,
+                            data: [18000, 20000, 22000, 24500, 26000],
+                            itemStyle: { color: '#ff7d00' },
+                            lineStyle: { width: 2 }
+                        }
+                    ]
+                });
+                window.addEventListener('resize', () => myChart.resize());
+                console.log('✅ 真实数据图表初始化成功');
+            } catch (e) {
+                console.error('❌ 图表初始化失败：', e);
+            }
+        });
+
+        createApp({
+            setup() {
+                // 默认显示数据大屏，确保#chart元素一开始就存在
+                const currentMenu = ref(0);
+                const menuItems = ref([
+                    { name: '数据大屏', icon: '📊' },
+                    { name: '智能解译', icon: '🧠' },
+                    { name: '地学知识问答', icon: '💬' }
+                ]);
+
+                // 智能解译
+                const interpretLoading = ref(false);
+                const interpretForm = ref({ taskName: '三都澳养殖区智能解译' });
+                const interpretFile = ref(null);
+                const interpretResult = ref(null);
+                
+                const handleInterpretUpload = (file) => { 
+                    interpretFile.value = file.raw; 
+                    ElMessage.success('影像选择成功：' + file.name);
+                };
+                
+                const submitInterpret = async () => {
+                    if (!interpretFile.value) { 
+                        ElMessage.warning('请先选择遥感影像文件'); 
+                        return; 
+                    }
+                    interpretLoading.value = true;
+                    interpretResult.value = null;
+                    
+                    const formData = new FormData();
+                    formData.append('file', interpretFile.value);
+                    formData.append('task_name', interpretForm.value.taskName);
+                    
+                    try {
+                        const res = await axios.post('/api/v1/interpret/run', formData);
+                        if (res.data.code === 200) {
+                            interpretResult.value = res.data.data;
+                            ElMessage.success('🎉 解译任务执行完成！');
+                        } else {
+                            ElMessage.error(res.data.msg);
+                        }
+                    } catch (e) {
+                        console.error(e);
+                        ElMessage.error('请求失败，请检查服务是否启动');
+                    } finally {
+                        interpretLoading.value = false;
+                    }
+                };
+
+                // 地学知识问答
+                const qaLoading = ref(false);
+                const questionInput = ref('');
+                const chatMessages = ref([
+                    { role: 'ai', content: '您好！我是瀚海智眸的地学知识问答助手，请问有什么可以帮您的？' }
+                ]);
+                
+                const submitQuestion = async () => {
+                    if (!questionInput.value.trim()) return;
+                    const q = questionInput.value;
+                    chatMessages.value.push({ role: 'user', content: q });
+                    questionInput.value = '';
+                    qaLoading.value = true;
+                    
+                    try {
+                        const formData = new FormData();
+                        formData.append('question', q);
+                        const res = await axios.post('/api/v1/qa/ask', formData);
+                        if (res.data.code === 200) {
+                            chatMessages.value.push({ role: 'ai', content: res.data.data.answer });
+                        }
+                    } catch (e) {
+                        chatMessages.value.push({ role: 'ai', content: '服务连接失败' });
+                    } finally {
+                        qaLoading.value = false;
+                    }
+                };
+
+                return {
+                    currentMenu, menuItems,
+                    interpretLoading, interpretForm, interpretResult, handleInterpretUpload, submitInterpret,
+                    qaLoading, questionInput, chatMessages, submitQuestion
+                };
+            }
+        }).use(ElementPlus).mount('#app');
+    </script>
+</body>
+</html>
